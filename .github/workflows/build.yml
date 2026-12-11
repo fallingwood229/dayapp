@@ -1,0 +1,57 @@
+name: build-unsigned-ipa
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -e
+          xcodebuild \
+            -project DayApp.xcodeproj \
+            -scheme DayApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package Payload into unsigned ipa
+        run: |
+          set -e
+          APP="build/Build/Products/Release-iphoneos/DayApp.app"
+          ls -la "$APP"
+          rm -rf out DayApp-unsigned.ipa
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry ../DayApp-unsigned.ipa Payload
+          cd ..
+          ls -la DayApp-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DayApp-unsigned
+          path: DayApp-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
