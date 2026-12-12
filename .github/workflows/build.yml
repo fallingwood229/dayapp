@@ -10,7 +10,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -26,35 +26,40 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build (unsigned)
+      - name: Build both targets (unsigned)
         run: |
           set -e
-          xcodebuild \
-            -project DayApp.xcodeproj \
-            -scheme DayApp \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
+          for SCHEME in DayApp HealthProbe; do
+            echo "===================== building $SCHEME"
+            xcodebuild \
+              -project DayApp.xcodeproj \
+              -scheme "$SCHEME" \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+          done
 
-      - name: Package Payload into unsigned ipa
+      - name: Package unsigned ipas
         run: |
           set -e
-          APP="build/Build/Products/Release-iphoneos/DayApp.app"
-          ls -la "$APP"
-          rm -rf out DayApp-unsigned.ipa
-          mkdir -p out/Payload
-          cp -R "$APP" out/Payload/
-          cd out && zip -qry ../DayApp-unsigned.ipa Payload
-          cd ..
-          ls -la DayApp-unsigned.ipa
+          rm -rf out *.ipa
+          for APPNAME in DayApp HealthProbe; do
+            APP="build/Build/Products/Release-iphoneos/$APPNAME.app"
+            ls -la "$APP"
+            rm -rf out
+            mkdir -p out/Payload
+            cp -R "$APP" out/Payload/
+            ( cd out && zip -qry "../${APPNAME}-unsigned.ipa" Payload )
+          done
+          ls -la *.ipa
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DayApp-unsigned
-          path: DayApp-unsigned.ipa
+          name: ipas
+          path: "*.ipa"
           if-no-files-found: error
           retention-days: 7
