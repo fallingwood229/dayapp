@@ -74,15 +74,15 @@ struct DeepSeekClient {
 
         let prompt = Self.prompt(hasImage: image != nil, note: noteText)
 
-        let content: Any
+        let messageContent: Any
         if let image {
             guard let base64 = Self.jpegBase64(image) else { throw DeepSeekError.badImage }
-            content = [
+            messageContent = [
                 ["type": "text", "text": prompt],
                 ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(base64)"]]
-            ]
+            ] as [[String: Any]]
         } else {
-            content = prompt
+            messageContent = prompt
         }
 
         let body: [String: Any] = [
@@ -90,7 +90,7 @@ struct DeepSeekClient {
             "stream": false,
             "temperature": 0.2,
             "messages": [
-                ["role": "user", "content": content]
+                ["role": "user", "content": messageContent]
             ]
         ]
 
