@@ -6,6 +6,7 @@ struct ScheduleView: View {
     @Query(sort: \ScheduleItem.startAt) private var items: [ScheduleItem]
 
     @State private var showAdd = false
+    @State private var editingItem: ScheduleItem?
     @State private var alarmError: String?
 
     private var days: [Date] {
@@ -53,7 +54,12 @@ struct ScheduleView: View {
                 }
             }
             .sheet(isPresented: $showAdd) {
-                AddScheduleView { message in
+                ScheduleEditor(item: nil) { message in
+                    alarmError = message
+                }
+            }
+            .sheet(item: $editingItem) { item in
+                ScheduleEditor(item: item) { message in
                     alarmError = message
                 }
             }
@@ -96,17 +102,24 @@ struct ScheduleView: View {
                             .font(.caption2)
                             .foregroundStyle(.orange)
                     }
-                }
-                if !item.notes.isEmpty {
-                    Text(item.notes)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
+                    if !item.notes.isEmpty {
+                        Text(item.notes)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
                 }
             }
             Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
         }
         .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            editingItem = item
+        }
     }
 
     private func delete(_ indexSet: IndexSet, in day: Date) {
@@ -122,17 +135,22 @@ struct ScheduleView: View {
     }
 }
 
-struct AddScheduleView: View {
+/// 新建 / 编辑二合一
+struct ScheduleEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
+    /// nil = 新建
+    let item: ScheduleItem?
     var onAlarmIssue: (String) -> Void = { _ in }
 
-    @State private var title = ""
-    @State private var notes = ""
-    @State private var startAt = Date().addingTimeInterval(3600)
-    @State private var wantAlarm = false
+    @State private var title: String = ""
+    @State private var notes: String = ""
+    @State private var startAt: Date = Date().addingTimeInterval(3600)
+    @State private var wantAlarm: Bool = false
     @State private var saving = false
+
+    private var isEditing: Bool { item != nil }
 
     var body: some View {
         NavigationStack {
@@ -150,14 +168,24 @@ struct AddScheduleView: View {
                     Toggle(isOn: $wantAlarm) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("响铃闹钟")
-                            Text("到点会用系统闹钟叫你，静音和专注模式下也会响")
+                            Text("到点用系统闹钟叫你，静音和专注模式下也会响")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
+
+                if isEditing {
+                    Section {
+                        Button(role: .destructive) {
+                            deleteItem()
+                        } label: {
+                            Label("删除这条日程", systemImage: "trash")
+                        }
+                    }
+                }
             }
-            .navigationTitle("新日程")
+            .navigationTitle(isEditing ? "编辑日程" : "新日程")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -170,6 +198,14 @@ struct AddScheduleView: View {
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || saving)
                 }
             }
+            .onAppear {
+                if let item {
+                    title = item.title
+                    notes = item.notes
+                    startAt = item.startAt
+                    wantAlarm = item.hasAlarm
+                }
+            }
         }
     }
 
@@ -177,26 +213,49 @@ struct AddScheduleView: View {
         saving = true
         defer { saving = false }
 
-        let item = ScheduleItem(title: title, notes: notes, startAt: startAt)
-        context.insert(item)
+        let target: ScheduleItem
+        if let item {
+            target = item
+            target.title = title
+            target.notes = notes
+            target.startAt = startAt
+        } else {
+            target = ScheduleItem(title: title, notes: notes, startAt: startAt)
+            context.insert(target)
+        }
+
+        // 先把旧的闹钟拆掉，避免改时间后旧闹钟还在
+        if let oldID = target.alarmID {
+            AlarmScheduler.cancel(oldID)
+            target.alarmID = nil
+            target.hasAlarm = false
+        }
 
         if wantAlarm {
             let granted = await AlarmScheduler.ensureAuthorization()
             if granted {
                 do {
                     let id = try await AlarmScheduler.schedule(title: title, at: startAt)
-                    item.hasAlarm = true
-                    item.alarmID = id
+                    target.hasAlarm = true
+                    target.alarmID = id
                 } catch {
-                    item.hasAlarm = false
                     onAlarmIssue("闹钟没排上：\(error.localizedDescription)")
                 }
             } else {
-                item.hasAlarm = false
                 onAlarmIssue("没拿到闹钟权限，这条只当普通日程。去 设置 > 隐私与安全性 > 闹钟 打开。")
             }
         }
 
+        try? context.save()
+        dismiss()
+    }
+
+    private func deleteItem() {
+        guard let item else { return }
+        if let alarmID = item.alarmID {
+            AlarmScheduler.cancel(alarmID)
+        }
+        context.delete(item)
         try? context.save()
         dismiss()
     }
