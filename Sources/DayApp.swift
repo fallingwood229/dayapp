@@ -15,6 +15,7 @@ struct RootView: View {
     @AppStorage("startTab") private var startTab: Int = 0
     @State private var selection: Int = 0
     @State private var didRestore = false
+    @State private var showRenewAlert = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -35,11 +36,19 @@ struct RootView: View {
                 .tabItem { Label("设置", systemImage: "gearshape") }
         }
         .onAppear {
+            if SigningInfo.needsRenewal {
+                showRenewAlert = true
+            }
             guard !didRestore else { return }
             didRestore = true
             if selection != startTab {
                 selection = startTab
             }
+        }
+        .alert("证书快到期了", isPresented: $showRenewAlert) {
+            Button("知道了", role: .cancel) { }
+        } message: {
+            Text("预计 \(SigningInfo.expiryText) 失效。插上数据线、解锁手机，双击电脑桌面的「续签日程饮食」就能重新签 7 天，数据不会丢。")
         }
     }
 }
