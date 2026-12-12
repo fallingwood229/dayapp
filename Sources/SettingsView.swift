@@ -168,7 +168,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("日程饮食 v1.0").font(.footnote).foregroundStyle(.secondary)
+                    Text("日程饮食 v1.1").font(.footnote).foregroundStyle(.secondary)
                 } footer: {
                     Text("免费证书 7 天过期，到期用 Sideloadly 重新签一次即可，数据不会丢。")
                 }
