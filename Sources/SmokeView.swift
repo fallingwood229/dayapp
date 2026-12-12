@@ -110,8 +110,8 @@ struct SmokeView: View {
 
         let configuration = AlarmManager.AlarmConfiguration<SmokeMetadata>(
             countdownDuration: .init(preAlert: seconds, postAlert: nil),
-            attributes: attributes,
-            sound: AlertConfiguration.AlertSound.default
+            schedule: nil,
+            attributes: attributes
         )
 
         do {
