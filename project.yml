@@ -18,8 +18,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zhuyuxiang.dayapp
-        MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.3"
+        CURRENT_PROJECT_VERSION: "3"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -28,11 +28,41 @@ targets:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: "日程饮食"
-        CFBundleShortVersionString: "0.1"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.3"
+        CFBundleVersion: "3"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSAlarmKitUsageDescription: "需要闹钟权限，日程到点时才可以用系统闹钟叫你。"
         NSCameraUsageDescription: "拍照记录饮食需要用相机识别食物。"
         NSPhotoLibraryUsageDescription: "从相册选食物照片需要访问照片。"
+
+  HealthProbe:
+    type: application
+    platform: iOS
+    sources:
+      - path: HealthProbe
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zhuyuxiang.healthprobe
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        CODE_SIGN_STYLE: Automatic
+    entitlements:
+      path: HealthProbe/HealthProbe.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    info:
+      path: HealthProbe/Info.plist
+      properties:
+        CFBundleDisplayName: "健康探针"
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSHealthShareUsageDescription: "读取活动能量、体重、身高，用来计算每日热量目标。"
+        NSHealthUpdateUsageDescription: "把每餐的热量和营养素写入健康 App。"
