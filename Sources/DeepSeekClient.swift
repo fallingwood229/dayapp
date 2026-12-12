@@ -31,6 +31,8 @@ enum DeepSeekError: LocalizedError {
 
 struct DeepSeekClient {
     let apiKey: String
+    /// 高清模式：最长边 1568、JPEG 0.9（更贵，小字与细节更清楚）
+    var hd: Bool = false
 
     static let endpoint = URL(string: "https://api.deepseek.com/chat/completions")!
     static let model = "deepseek-flash"
@@ -51,7 +53,9 @@ struct DeepSeekClient {
         guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw DeepSeekError.noKey
         }
-        guard let base64 = Self.jpegBase64(image) else { throw DeepSeekError.badImage }
+        guard let base64 = Self.jpegBase64(image, maxSide: hd ? 1568 : 1024, quality: hd ? 0.9 : 0.8) else {
+            throw DeepSeekError.badImage
+        }
 
         let body: [String: Any] = [
             "model": Self.model,
