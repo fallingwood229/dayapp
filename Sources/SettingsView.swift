@@ -138,6 +138,23 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    row("安装时间", SigningInfo.installedText)
+                    row("预计到期", SigningInfo.expiryText)
+                    if let days = SigningInfo.daysLeft {
+                        HStack {
+                            Text("剩余")
+                            Spacer()
+                            Text(String(format: "%.1f 天", days))
+                                .foregroundStyle(days <= 1.5 ? .red : .secondary)
+                        }
+                    }
+                } header: {
+                    Text("证书状态")
+                } footer: {
+                    Text("免费证书 7 天。到期后 App 会打不开，插线解锁手机，双击电脑桌面「续签日程饮食」重签一次即可，数据不会丢。")
+                }
+
+                Section {
                     NavigationLink {
                         SmokeView()
                     } label: {
@@ -151,7 +168,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("日程饮食 v0.9").font(.footnote).foregroundStyle(.secondary)
+                    Text("日程饮食 v1.0").font(.footnote).foregroundStyle(.secondary)
                 } footer: {
                     Text("免费证书 7 天过期，到期用 Sideloadly 重新签一次即可，数据不会丢。")
                 }
