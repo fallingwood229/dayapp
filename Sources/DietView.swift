@@ -7,7 +7,6 @@ struct DietView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \MealRecord.createdAt, order: .reverse) private var meals: [MealRecord]
     @AppStorage("deepseekKey") private var apiKey: String = ""
-    @AppStorage("hdVision") private var hdVision: Bool = false
 
     @State private var pickerItem: PhotosPickerItem?
     @State private var image: UIImage?
@@ -309,11 +308,8 @@ struct DietView: View {
         defer { analyzing = false }
 
         do {
-            let nutrition = try await DeepSeekClient(apiKey: apiKey, hd: hdVision).analyzeFood(image: image)
-            let photoData = DeepSeekClient.jpegBase64(image,
-                                                      maxSide: hdVision ? 1568 : 1024,
-                                                      quality: hdVision ? 0.9 : 0.8)
-                .flatMap { Data(base64Encoded: $0) }
+            let nutrition = try await DeepSeekClient(apiKey: apiKey).analyzeFood(image: image)
+            let photoData = DeepSeekClient.jpegBase64(image).flatMap { Data(base64Encoded: $0) }
             let record = MealRecord(summary: nutrition.summary,
                                     detail: nutrition.detail,
                                     photo: photoData,
