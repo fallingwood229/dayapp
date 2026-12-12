@@ -6,9 +6,90 @@ struct SettingsView: View {
     @State private var showKey = false
     @State private var savedTip = false
 
+    @State private var heightText = ""
+    @State private var weightText = ""
+    @State private var ageText = ""
+    @State private var sex: Sex = .male
+    @State private var activity: ActivityLevel = .light
+    @State private var goal: Double = -500
+    @State private var profileTip = ""
+
+    private var preview: UserProfile {
+        var p = UserProfile()
+        p.heightCm = Double(heightText) ?? 0
+        p.weightKg = Double(weightText) ?? 0
+        p.age = Int(ageText) ?? 0
+        p.sex = sex
+        p.activity = activity
+        p.goalDelta = goal
+        return p
+    }
+
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    HStack {
+                        Text("身高")
+                        TextField("cm", text: $heightText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                        Text("cm").foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("体重")
+                        TextField("kg", text: $weightText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                        Text("kg").foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("年龄")
+                        TextField("岁", text: $ageText).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                        Text("岁").foregroundStyle(.secondary)
+                    }
+                    Picker("性别", selection: $sex) {
+                        ForEach(Sex.allCases) { s in Text(s.rawValue).tag(s) }
+                    }
+                    Picker("活动量", selection: $activity) {
+                        ForEach(ActivityLevel.allCases) { a in Text(a.rawValue).tag(a) }
+                    }
+                    Picker("目标", selection: $goal) {
+                        Text("减重（-500/天）").tag(-500.0)
+                        Text("维持（±0）").tag(0.0)
+                        Text("增重（+300/天）").tag(300.0)
+                    }
+                } header: {
+                    Text("身体参数")
+                } footer: {
+                    Text("用于计算每日热量目标。体重变了随时回来改。")
+                }
+
+                Section {
+                    if preview.isComplete {
+                        row("基础代谢", "\(Int(preview.bmr)) 千卡")
+                        row("每日总消耗", "\(Int(preview.tdee)) 千卡")
+                        row("每日目标", "\(Int(preview.targetCalories)) 千卡")
+                        row("蛋白质", "\(Int(preview.proteinG)) g")
+                        row("脂肪", "\(Int(preview.fatG)) g")
+                        row("碳水", "\(Int(preview.carbG)) g")
+                    } else {
+                        Text("填完身高体重年龄后显示推算结果")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("保存身体参数") {
+                        let p = preview
+                        p.save()
+                        profileTip = "已保存"
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { profileTip = "" }
+                    }
+                    .disabled(!preview.isComplete)
+                    if !profileTip.isEmpty {
+                        Text(profileTip).font(.caption).foregroundStyle(.green)
+                    }
+                } header: {
+                    Text("推算结果")
+                } footer: {
+                    Text("公式：Mifflin-St Jeor × 活动系数；目标不低于基础代谢的 1.1 倍。")
+                }
+
                 Section {
                     if showKey {
                         TextField("sk-...", text: $draftKey)
@@ -21,23 +102,20 @@ struct SettingsView: View {
                             .autocorrectionDisabled()
                             .font(.footnote.monospaced())
                     }
-
                     Toggle("显示明文", isOn: $showKey)
-
                     Button("保存 Key") {
                         apiKey = draftKey.trimmingCharacters(in: .whitespacesAndNewlines)
                         savedTip = true
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { savedTip = false }
                     }
                     .disabled(draftKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
                     if savedTip {
                         Text("已保存").font(.caption).foregroundStyle(.green)
                     }
                 } header: {
                     Text("DeepSeek API Key")
                 } footer: {
-                    Text("在 platform.deepseek.com 申请。Key 只存在这台手机的本地存储里，不会上传到别处。识别一张图大约 0.001 元。")
+                    Text("在 platform.deepseek.com 申请。Key 只存在这台手机的本地存储里。识别一张图约 0.001 元。")
                 }
 
                 Section {
@@ -54,15 +132,30 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("日程饮食 v0.2")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    Text("日程饮食 v0.4").font(.footnote).foregroundStyle(.secondary)
                 } footer: {
-                    Text("免费证书 7 天过期，到期用 Sideloadly 重新签一次即可，数据不会丢（存在手机上）。")
+                    Text("免费证书 7 天过期，到期用 Sideloadly 重新签一次即可，数据不会丢。")
                 }
             }
             .navigationTitle("设置")
-            .onAppear { draftKey = apiKey }
+            .onAppear {
+                draftKey = apiKey
+                let p = UserProfile.load()
+                if p.heightCm > 0 { heightText = String(format: "%.0f", p.heightCm) }
+                if p.weightKg > 0 { weightText = String(format: "%.1f", p.weightKg) }
+                if p.age > 0 { ageText = String(p.age) }
+                sex = p.sex
+                activity = p.activity
+                goal = p.goalDelta
+            }
+        }
+    }
+
+    private func row(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value).foregroundStyle(.secondary)
         }
     }
 }
