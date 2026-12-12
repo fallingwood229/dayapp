@@ -20,6 +20,9 @@ struct RootView: View {
             DietView()
                 .tabItem { Label("饮食", systemImage: "fork.knife") }
 
+            HistoryView()
+                .tabItem { Label("历史", systemImage: "chart.bar.xaxis") }
+
             SettingsView()
                 .tabItem { Label("设置", systemImage: "gearshape") }
         }
