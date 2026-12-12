@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage("deepseekKey") private var apiKey: String = ""
+    @AppStorage("hdVision") private var hdVision: Bool = false
     @State private var draftKey: String = ""
     @State private var showKey = false
     @State private var savedTip = false
@@ -112,10 +113,11 @@ struct SettingsView: View {
                     if savedTip {
                         Text("已保存").font(.caption).foregroundStyle(.green)
                     }
+                    Toggle("高清识别", isOn: $hdVision)
                 } header: {
                     Text("DeepSeek API Key")
                 } footer: {
-                    Text("在 platform.deepseek.com 申请。Key 只存在这台手机的本地存储里。识别一张图约 0.001 元。")
+                    Text("在 platform.deepseek.com 申请。Key 只存在这台手机的本地存储里。\n高清识别：最长边 1568 / JPEG 0.9（默认 1024 / 0.8）。认菜品基本无差别，认包装上的小字时有帮助，费用大约翻倍。")
                 }
 
                 Section {
@@ -132,7 +134,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("日程饮食 v0.4").font(.footnote).foregroundStyle(.secondary)
+                    Text("日程饮食 v0.5").font(.footnote).foregroundStyle(.secondary)
                 } footer: {
                     Text("免费证书 7 天过期，到期用 Sideloadly 重新签一次即可，数据不会丢。")
                 }
