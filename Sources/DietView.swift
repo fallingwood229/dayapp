@@ -10,6 +10,7 @@ struct DietView: View {
 
     @State private var pickerItem: PhotosPickerItem?
     @State private var image: UIImage?
+    @State private var note: String = ""
     @State private var showCamera = false
     @State private var analyzing = false
     @State private var errorText: String?
@@ -27,6 +28,12 @@ struct DietView: View {
     private var todayCarbs: Double { todayMeals.reduce(0) { $0 + $1.carbs } }
 
     private var remaining: Double { profile.targetCalories - todayKcal }
+
+    private var trimmedNote: String {
+        note.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canAnalyze: Bool { image != nil || !trimmedNote.isEmpty }
     private var progress: Double {
         guard profile.targetCalories > 0 else { return 0 }
         return min(1.2, todayKcal / profile.targetCalories)
@@ -68,13 +75,25 @@ struct DietView: View {
 
                 Section {
                     if let image {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 200)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .listRowInsets(EdgeInsets())
+                        ZStack(alignment: .topTrailing) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 200)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                            Button {
+                                withAnimation { self.image = nil }
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.title2)
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, .black.opacity(0.35))
+                            }
+                            .padding(8)
+                        }
+                        .listRowInsets(EdgeInsets())
                     }
 
                     HStack(spacing: 12) {
@@ -93,17 +112,31 @@ struct DietView: View {
                         .buttonStyle(.bordered)
                     }
 
+                    VStack(alignment: .leading, spacing: 6) {
+                        TextField("没拍照也能记：中午一碗牛肉面，加个卤蛋",
+                                  text: $note, axis: .vertical)
+                            .lineLimit(1...4)
+                            .textInputAutocapitalization(.never)
+                            .onChange(of: note) { _, _ in
+                                justSaved = nil
+                                errorText = nil
+                            }
+                        Text("打字描述或照片旁的补充都行，越具体算得越准（分量、做法、有没有加油炸）")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+
                     Button {
                         Task { await analyze() }
                     } label: {
                         HStack {
                             if analyzing { ProgressView().padding(.trailing, 4) }
-                            Text(analyzing ? "识别中…" : "识别这一餐")
+                            Text(analyzing ? "识别中…" : (image == nil ? "按文字识别" : "识别这一餐"))
                         }
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(image == nil || analyzing)
+                    .disabled(!canAnalyze || analyzing)
 
                     if let errorText {
                         Text(errorText).font(.footnote).foregroundStyle(.red)
@@ -154,6 +187,7 @@ struct DietView: View {
                 }
             }
             .navigationTitle("饮食")
+            .scrollDismissesKeyboard(.interactively)
             .fullScreenCover(isPresented: $showCamera) {
                 CameraPicker { picked in
                     image = picked
@@ -284,6 +318,15 @@ struct DietView: View {
                     .scaledToFill()
                     .frame(width: 54, height: 54)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
+            } else {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color.orange.opacity(0.12))
+                    .frame(width: 54, height: 54)
+                    .overlay {
+                        Image(systemName: "text.alignleft")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.orange.opacity(0.8))
+                    }
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(meal.summary).font(.subheadline.weight(.medium))
@@ -301,15 +344,20 @@ struct DietView: View {
     }
 
     private func analyze() async {
-        guard let image else { return }
+        guard canAnalyze else { return }
         analyzing = true
         errorText = nil
         justSaved = nil
         defer { analyzing = false }
 
+        let currentImage = image
+        let currentNote = trimmedNote.isEmpty ? nil : trimmedNote
+
         do {
-            let nutrition = try await DeepSeekClient(apiKey: apiKey).analyzeFood(image: image)
-            let photoData = DeepSeekClient.jpegBase64(image).flatMap { Data(base64Encoded: $0) }
+            let nutrition = try await DeepSeekClient(apiKey: apiKey)
+                .analyzeFood(image: currentImage, note: currentNote)
+            let photoData = currentImage.flatMap { DeepSeekClient.jpegBase64($0) }
+                .flatMap { Data(base64Encoded: $0) }
             let record = MealRecord(summary: nutrition.summary,
                                     detail: nutrition.detail,
                                     photo: photoData,
@@ -320,6 +368,8 @@ struct DietView: View {
             context.insert(record)
             try? context.save()
             justSaved = "已记录：\(nutrition.summary)"
+            note = ""
+            withAnimation { image = nil }
         } catch {
             errorText = error.localizedDescription
         }
