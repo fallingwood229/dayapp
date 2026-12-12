@@ -1,7 +1,10 @@
 import SwiftUI
 
 struct SettingsView: View {
+    private enum Field: Hashable { case height, weight, age, key }
+
     @AppStorage("deepseekKey") private var apiKey: String = ""
+    @FocusState private var focusedField: Field?
     @State private var draftKey: String = ""
     @State private var showKey = false
     @State private var savedTip = false
@@ -31,17 +34,17 @@ struct SettingsView: View {
                 Section {
                     HStack {
                         Text("身高")
-                        TextField("cm", text: $heightText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                        TextField("cm", text: $heightText).keyboardType(.decimalPad).multilineTextAlignment(.trailing).focused($focusedField, equals: .height)
                         Text("cm").foregroundStyle(.secondary)
                     }
                     HStack {
                         Text("体重")
-                        TextField("kg", text: $weightText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                        TextField("kg", text: $weightText).keyboardType(.decimalPad).multilineTextAlignment(.trailing).focused($focusedField, equals: .weight)
                         Text("kg").foregroundStyle(.secondary)
                     }
                     HStack {
                         Text("年龄")
-                        TextField("岁", text: $ageText).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                        TextField("岁", text: $ageText).keyboardType(.numberPad).multilineTextAlignment(.trailing).focused($focusedField, equals: .age)
                         Text("岁").foregroundStyle(.secondary)
                     }
                     Picker("性别", selection: $sex) {
@@ -95,11 +98,13 @@ struct SettingsView: View {
                         TextField("sk-...", text: $draftKey)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
+                            .focused($focusedField, equals: .key)
                             .font(.footnote.monospaced())
                     } else {
                         SecureField("sk-...", text: $draftKey)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
+                            .focused($focusedField, equals: .key)
                             .font(.footnote.monospaced())
                     }
                     Toggle("显示明文", isOn: $showKey)
@@ -132,12 +137,19 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("日程饮食 v0.5").font(.footnote).foregroundStyle(.secondary)
+                    Text("日程饮食 v0.6").font(.footnote).foregroundStyle(.secondary)
                 } footer: {
                     Text("免费证书 7 天过期，到期用 Sideloadly 重新签一次即可，数据不会丢。")
                 }
             }
             .navigationTitle("设置")
+            .scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("完成") { focusedField = nil }
+                }
+            }
             .onAppear {
                 draftKey = apiKey
                 let p = UserProfile.load()
