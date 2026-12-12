@@ -4,6 +4,7 @@ struct SettingsView: View {
     private enum Field: Hashable { case height, weight, age, key }
 
     @AppStorage("deepseekKey") private var apiKey: String = ""
+    @AppStorage("startTab") private var startTab: Int = 0
     @FocusState private var focusedField: Field?
     @State private var draftKey: String = ""
     @State private var showKey = false
@@ -94,6 +95,19 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("启动后打开", selection: $startTab) {
+                        Text("日程").tag(0)
+                        Text("饮食").tag(1)
+                        Text("历史").tag(2)
+                        Text("设置").tag(3)
+                    }
+                } header: {
+                    Text("启动页")
+                } footer: {
+                    Text("下次启动 App 时生效。")
+                }
+
+                Section {
                     if showKey {
                         TextField("sk-...", text: $draftKey)
                             .textInputAutocapitalization(.never)
@@ -137,7 +151,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("日程饮食 v0.8").font(.footnote).foregroundStyle(.secondary)
+                    Text("日程饮食 v0.9").font(.footnote).foregroundStyle(.secondary)
                 } footer: {
                     Text("免费证书 7 天过期，到期用 Sideloadly 重新签一次即可，数据不会丢。")
                 }
