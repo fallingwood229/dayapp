@@ -15,6 +15,8 @@ struct DietView: View {
     @State private var errorText: String?
     @State private var justSaved: String?
 
+    private var profile: UserProfile { UserProfile.load() }
+
     private var todayMeals: [MealRecord] {
         meals.filter { Calendar.current.isDateInToday($0.createdAt) }
     }
@@ -24,19 +26,44 @@ struct DietView: View {
     private var todayFat: Double { todayMeals.reduce(0) { $0 + $1.fat } }
     private var todayCarbs: Double { todayMeals.reduce(0) { $0 + $1.carbs } }
 
+    private var remaining: Double { profile.targetCalories - todayKcal }
+    private var progress: Double {
+        guard profile.targetCalories > 0 else { return 0 }
+        return min(1.2, todayKcal / profile.targetCalories)
+    }
+    private var overLimit: Bool { todayKcal > profile.targetCalories }
+
     var body: some View {
         NavigationStack {
             List {
                 Section {
+                    if profile.isComplete {
+                        targetBlock
+                        Divider()
+                        analysisBlock
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("先在设置里填身高体重年龄")
+                                .font(.subheadline.weight(.medium))
+                            Text("填完才能算出每日热量目标和饮食结构建议")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("今日目标")
+                }
+
+                Section {
                     HStack(spacing: 14) {
-                        metric("热量", String(format: "%.0f", todayKcal), "千卡", .orange)
+                        metric("摄入", String(format: "%.0f", todayKcal), "千卡", overLimit ? .red : .orange)
                         metric("蛋白", String(format: "%.0f", todayProtein), "g", .red)
                         metric("脂肪", String(format: "%.0f", todayFat), "g", .blue)
                         metric("碳水", String(format: "%.0f", todayCarbs), "g", .green)
                     }
                     .padding(.vertical, 6)
                 } header: {
-                    Text("今天")
+                    Text("今天已吃")
                 }
 
                 Section {
@@ -79,14 +106,10 @@ struct DietView: View {
                     .disabled(image == nil || analyzing)
 
                     if let errorText {
-                        Text(errorText)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
+                        Text(errorText).font(.footnote).foregroundStyle(.red)
                     }
                     if let justSaved {
-                        Text(justSaved)
-                            .font(.footnote)
-                            .foregroundStyle(.green)
+                        Text(justSaved).font(.footnote).foregroundStyle(.green)
                     }
                 } header: {
                     Text("记一餐")
@@ -94,16 +117,14 @@ struct DietView: View {
 
                 Section {
                     if todayMeals.isEmpty {
-                        Text("今天还没有记录")
-                            .foregroundStyle(.secondary)
+                        Text("今天还没有记录").foregroundStyle(.secondary)
                     }
                     ForEach(todayMeals) { meal in
                         mealRow(meal)
                     }
                     .onDelete { indexSet in
                         for index in indexSet {
-                            let meal = todayMeals[index]
-                            context.delete(meal)
+                            context.delete(todayMeals[index])
                         }
                         try? context.save()
                     }
@@ -132,6 +153,98 @@ struct DietView: View {
             }
         }
     }
+
+    // MARK: - 目标区块
+
+    private var targetBlock: some View {
+        HStack(spacing: 18) {
+            ZStack {
+                Circle()
+                    .stroke(Color.orange.opacity(0.15), lineWidth: 11)
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(overLimit ? Color.red : Color.orange,
+                            style: StrokeStyle(lineWidth: 11, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 1) {
+                    Text("\(Int(abs(remaining)))")
+                        .font(.title3.bold())
+                        .foregroundStyle(overLimit ? .red : .primary)
+                    Text(overLimit ? "超出" : "剩余")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 96, height: 96)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("目标 \(Int(profile.targetCalories)) 千卡")
+                    .font(.subheadline.weight(.medium))
+                Text("已摄入 \(Int(todayKcal)) 千卡")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("基础代谢 \(Int(profile.bmr)) · 总消耗 \(Int(profile.tdee))")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            Spacer()
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var analysisBlock: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            macroBar("蛋白质", todayProtein, profile.proteinG, .red)
+            macroBar("脂肪", todayFat, profile.fatG, .blue)
+            macroBar("碳水", todayCarbs, profile.carbG, .green)
+
+            if todayKcal > 0 {
+                let analysis = DietAnalysis(protein: todayProtein, fat: todayFat, carbs: todayCarbs)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("结构分析").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    ForEach(analysis.lines) { line in
+                        HStack(spacing: 6) {
+                            Circle().fill(line.color).frame(width: 6, height: 6)
+                            Text("\(line.name) \(Int(line.percent))%")
+                                .font(.caption)
+                            Text("(建议 \(Int(line.low))-\(Int(line.high))%)")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                            Text(line.verdict)
+                                .font(.caption2)
+                                .foregroundStyle(line.color)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func macroBar(_ name: String, _ value: Double, _ target: Double, _ color: Color) -> some View {
+        let ratio = target > 0 ? min(1.0, value / target) : 0
+        let over = target > 0 && value > target
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(name).font(.caption)
+                Spacer()
+                Text("\(Int(value)) / \(Int(target)) g")
+                    .font(.caption2)
+                    .foregroundStyle(over ? .red : .secondary)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(color.opacity(0.15))
+                    Capsule()
+                        .fill(over ? Color.red : color)
+                        .frame(width: geo.size.width * ratio)
+                }
+            }
+            .frame(height: 6)
+        }
+    }
+
+    // MARK: - 小组件
 
     private func metric(_ title: String, _ value: String, _ unit: String, _ color: Color) -> some View {
         VStack(spacing: 2) {
