@@ -7,6 +7,7 @@ struct DietView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \MealRecord.createdAt, order: .reverse) private var meals: [MealRecord]
     @AppStorage("deepseekKey") private var apiKey: String = ""
+    @AppStorage("hdVision") private var hdVision: Bool = false
 
     @State private var pickerItem: PhotosPickerItem?
     @State private var image: UIImage?
@@ -121,15 +122,36 @@ struct DietView: View {
                     }
                     ForEach(todayMeals) { meal in
                         mealRow(meal)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    context.delete(meal)
+                                    try? context.save()
+                                } label: {
+                                    Label("删除", systemImage: "trash")
+                                }
+                            }
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    context.delete(meal)
+                                    try? context.save()
+                                } label: {
+                                    Label("删除这条", systemImage: "trash")
+                                }
+                            }
                     }
-                    .onDelete { indexSet in
-                        for index in indexSet {
-                            context.delete(todayMeals[index])
+                    if todayMeals.count > 1 {
+                        Button(role: .destructive) {
+                            for meal in todayMeals {
+                                context.delete(meal)
+                            }
+                            try? context.save()
+                        } label: {
+                            Label("清空今天全部记录", systemImage: "trash.slash")
+                                .font(.footnote)
                         }
-                        try? context.save()
                     }
                 } header: {
-                    Text("今天的记录")
+                    Text("今天的记录（左滑或长按可删除）")
                 }
             }
             .navigationTitle("饮食")
@@ -287,8 +309,11 @@ struct DietView: View {
         defer { analyzing = false }
 
         do {
-            let nutrition = try await DeepSeekClient(apiKey: apiKey).analyzeFood(image: image)
-            let photoData = DeepSeekClient.jpegBase64(image).flatMap { Data(base64Encoded: $0) }
+            let nutrition = try await DeepSeekClient(apiKey: apiKey, hd: hdVision).analyzeFood(image: image)
+            let photoData = DeepSeekClient.jpegBase64(image,
+                                                      maxSide: hdVision ? 1568 : 1024,
+                                                      quality: hdVision ? 0.9 : 0.8)
+                .flatMap { Data(base64Encoded: $0) }
             let record = MealRecord(summary: nutrition.summary,
                                     detail: nutrition.detail,
                                     photo: photoData,
