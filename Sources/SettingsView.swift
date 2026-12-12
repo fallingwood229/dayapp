@@ -139,7 +139,8 @@ struct SettingsView: View {
 
                 Section {
                     row("安装时间", SigningInfo.installedText)
-                    row("预计到期", SigningInfo.expiryText)
+                    row("到期时间", SigningInfo.expiryText)
+                    row("来源", SigningInfo.sourceText)
                     if let days = SigningInfo.daysLeft {
                         HStack {
                             Text("剩余")
@@ -168,7 +169,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("日程饮食 v1.1").font(.footnote).foregroundStyle(.secondary)
+                    Text("日程饮食 v1.2").font(.footnote).foregroundStyle(.secondary)
                 } footer: {
                     Text("免费证书 7 天过期，到期用 Sideloadly 重新签一次即可，数据不会丢。")
                 }
