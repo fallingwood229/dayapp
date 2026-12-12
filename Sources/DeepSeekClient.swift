@@ -14,6 +14,7 @@ struct MealNutrition: Codable, Equatable {
 enum DeepSeekError: LocalizedError {
     case noKey
     case badImage
+    case emptyInput
     case http(Int, String)
     case badJSON(String)
     case empty
@@ -22,6 +23,7 @@ enum DeepSeekError: LocalizedError {
         switch self {
         case .noKey: return "还没填 API Key，去设置里填"
         case .badImage: return "图片处理失败"
+        case .emptyInput: return "拍张照，或者打字说说吃了什么"
         case .http(let code, let body): return "接口返回 \(code)：\(body.prefix(120))"
         case .badJSON(let s): return "解析失败：\(s.prefix(120))"
         case .empty: return "模型没有返回内容"
@@ -35,8 +37,7 @@ struct DeepSeekClient {
     static let endpoint = URL(string: "https://api.deepseek.com/chat/completions")!
     static let model = "deepseek-flash"
 
-    private static let prompt = """
-    你是营养师。识别图片里的食物，估算分量和营养数据。
+    private static let ruleFooter = """
     只输出一个 JSON 对象，不要解释、不要 markdown 代码块、不要多余文字。
     字段说明：
     summary：一句话概括（例："一碗牛肉面加一个鸡蛋"）
@@ -47,24 +48,49 @@ struct DeepSeekClient {
     carbs：碳水克数，纯数字
     """
 
-    func analyzeFood(image: UIImage) async throws -> MealNutrition {
+    /// 拼 prompt：有图看菜色，有文字当补充；纯文字时按描述估算
+    private static func prompt(hasImage: Bool, note: String) -> String {
+        var text = "你是营养师。"
+        text += hasImage
+            ? "识别图片里的食物，估算分量和营养数据。"
+            : "根据下面的文字描述估算食物分量和营养数据。"
+        if !note.isEmpty {
+            text += hasImage
+                ? "\n用户的补充说明（用于校准分量和做法，和图片不一致时以说明为准）：\(note)"
+                : "\n描述：\(note)"
+        }
+        text += "\n" + ruleFooter
+        return text
+    }
+
+    /// 图片和文字可以只传一个，也可以都传；两个都没有会抛 emptyInput
+    func analyzeFood(image: UIImage? = nil, note: String? = nil) async throws -> MealNutrition {
         guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw DeepSeekError.noKey
         }
-        guard let base64 = Self.jpegBase64(image) else { throw DeepSeekError.badImage }
+
+        let noteText = (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard image != nil || !noteText.isEmpty else { throw DeepSeekError.emptyInput }
+
+        let prompt = Self.prompt(hasImage: image != nil, note: noteText)
+
+        let content: Any
+        if let image {
+            guard let base64 = Self.jpegBase64(image) else { throw DeepSeekError.badImage }
+            content = [
+                ["type": "text", "text": prompt],
+                ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(base64)"]]
+            ]
+        } else {
+            content = prompt
+        }
 
         let body: [String: Any] = [
             "model": Self.model,
             "stream": false,
             "temperature": 0.2,
             "messages": [
-                [
-                    "role": "user",
-                    "content": [
-                        ["type": "text", "text": Self.prompt],
-                        ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(base64)"]]
-                    ]
-                ]
+                ["role": "user", "content": content]
             ]
         ]
 
