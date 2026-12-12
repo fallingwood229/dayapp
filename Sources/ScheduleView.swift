@@ -187,6 +187,7 @@ struct ScheduleEditor: View {
             }
             .navigationTitle(isEditing ? "编辑日程" : "新日程")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
