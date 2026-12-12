@@ -15,40 +15,58 @@ struct RootView: View {
     @AppStorage("startTab") private var startTab: Int = 0
     @State private var selection: Int = 0
     @State private var didRestore = false
-    @State private var showRenewAlert = false
+
+    private var bannerColor: Color {
+        guard let days = SigningInfo.daysLeft else { return .secondary }
+        if days <= 1.5 { return .red }
+        if days <= 3 { return .orange }
+        return .secondary
+    }
+
+    private var bannerText: String {
+        guard let days = SigningInfo.daysLeft else { return "证书剩余天数未知" }
+        return String(format: "证书剩 %.1f 天", max(0, days))
+    }
 
     var body: some View {
-        TabView(selection: $selection) {
-            ScheduleView()
-                .tag(0)
-                .tabItem { Label("日程", systemImage: "calendar") }
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.seal").font(.caption2)
+                Text(bannerText).font(.caption2)
+                Spacer()
+                if SigningInfo.needsRenewal {
+                    Text("该续签了").font(.caption2.weight(.semibold))
+                }
+            }
+            .foregroundStyle(bannerColor)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 5)
+            .background(bannerColor.opacity(0.10))
 
-            DietView()
-                .tag(1)
-                .tabItem { Label("饮食", systemImage: "fork.knife") }
+            TabView(selection: $selection) {
+                ScheduleView()
+                    .tag(0)
+                    .tabItem { Label("日程", systemImage: "calendar") }
 
-            HistoryView()
-                .tag(2)
-                .tabItem { Label("历史", systemImage: "chart.bar.xaxis") }
+                DietView()
+                    .tag(1)
+                    .tabItem { Label("饮食", systemImage: "fork.knife") }
 
-            SettingsView()
-                .tag(3)
-                .tabItem { Label("设置", systemImage: "gearshape") }
+                HistoryView()
+                    .tag(2)
+                    .tabItem { Label("历史", systemImage: "chart.bar.xaxis") }
+
+                SettingsView()
+                    .tag(3)
+                    .tabItem { Label("设置", systemImage: "gearshape") }
+            }
         }
         .onAppear {
-            if SigningInfo.needsRenewal {
-                showRenewAlert = true
-            }
             guard !didRestore else { return }
             didRestore = true
             if selection != startTab {
                 selection = startTab
             }
-        }
-        .alert("证书快到期了", isPresented: $showRenewAlert) {
-            Button("知道了", role: .cancel) { }
-        } message: {
-            Text("预计 \(SigningInfo.expiryText) 失效。插上数据线、解锁手机，双击电脑桌面的「续签日程饮食」就能重新签 7 天，数据不会丢。")
         }
     }
 }
