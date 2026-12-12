@@ -19,8 +19,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zhuyuxiang.dayapp
-        MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "11"
+        MARKETING_VERSION: "1.2"
+        CURRENT_PROJECT_VERSION: "12"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -30,8 +30,8 @@ targets:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: "日程饮食"
-        CFBundleShortVersionString: "1.1"
-        CFBundleVersion: "11"
+        CFBundleShortVersionString: "1.2"
+        CFBundleVersion: "12"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
